@@ -1,0 +1,9 @@
+raw_query,node_key,node_value,php_key,php_value,note
+user.name=Ann,user.name,Ann,user_name,Ann,dot -> underscore
+user name=Ann,user name,Ann,user_name,Ann,space -> underscore
+a%2Eb=c,a.b,c,a_b,c,"%2E decodes to dot, then underscore"
+a.b=c,a.b,c,a_b,c,dot -> underscore
+a%5Bb%5D=c,a[b],c,a,<nested array>,encoded brackets -> nested array
+a[b]=c,a[b],c,a,<nested array>,brackets -> nested array
+user_name=Bob,user_name,Bob,user_name,Bob,already safe
+user.name=Ann&user_name=Bob,user.name|user_name,Ann|Bob,user_name,Bob,"collision: two Node keys collapse to one PHP key, Ann overwritten"

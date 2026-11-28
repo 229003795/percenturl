@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Query Parameter Name Encoding: dots and spaces become underscores in PHP</title><meta name="description" content="PHP parse_str rewrites a query parameter NAME: dots, spaces and %2E become underscores, brackets become arrays. Node URLSearchParams keeps the original key. See the collision that silently drops data."><link rel="canonical" href="https://percenturl.com/url-encode-query-parameter-name/"><link rel="stylesheet" href="/assets/site-refresh.css"><style>main{max-width:920px;margin:auto;padding:32px 18px;font:16px/1.65 system-ui,sans-serif}.lab{padding:18px;border:1px solid #ccd6e5;border-radius:12px;background:#f7f9fd}.lab input{width:100%;padding:10px;font:14px ui-monospace,monospace}.lab button{margin-top:10px;padding:10px 15px;background:#2457d6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;background:#edf2f8;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd6e5;padding:8px;text-align:left}th{background:#edf2f8}.footer{border-top:1px solid #ccd6e5;margin-top:32px;padding-top:16px}.kbd{font-family:ui-monospace,monospace;background:#eef2f7;padding:1px 5px;border-radius:4px}</style></head><body><header class="site-header"><a class="brand" href="/">PercentURL</a><nav><a href="/">URL tool</a> · <a href="/percent-encoding/">Guides</a></nav></header><main><p>Query parameter name lab · Updated November 28, 2026</p><h1>Query parameter names: PHP rewrites dots and spaces, Node keeps them</h1><p><strong>Encoding a query VALUE is the obvious half. The parameter NAME is the half that silently changes.</strong> PHP's <code>parse_str()</code> converts a dot, a space, or an encoded <code>%2E</code> in a key into an underscore, and turns <code>[...]</code> into a nested array. Node's <code>URLSearchParams</code> keeps every key exactly as written. So <code>user.name=Ann</code> is key <code>user.name</code> in Node but key <code>user_name</code> in PHP — and two different keys in Node can collapse into one in PHP, overwriting a value with no error.</p><p>Keep the name stable: use one character set for keys (<code>[A-Za-z0-9_]</code> is the safe convention), percent-encode any byte that is data but not in that set, and check how the receiving parser normalizes keys before you rely on a name crossing languages.</p>
+
+<div class="lab"><p>Paste a raw query string. The lab shows how Node splits the names; it does not emulate a server parser.</p><input id="q" value="user.name=Ann&user_name=Bob" spellcheck="false"><button id="run">Inspect keys</button><pre id="out"></pre></div>
+
+<h2>Measured: the same key, two parsers</h2><p>Executed November 28, 2026 with Node v22.22.2 and PHP 8.5.12. Each row is one raw query string; the Node column is the first key returned by <code>URLSearchParams.keys()</code>, the PHP column is the key returned by <code>parse_str()</code>.</p>
+<table><thead><tr><th>Raw query string</th><th>Node v22.22.2 key</th><th>PHP 8.5.12 key</th><th>Rule</th></tr></thead><tbody>
+<tr><td><code>user.name=Ann</code></td><td><code>user.name</code></td><td><code>user_name</code></td><td>dot → underscore</td></tr>
+<tr><td><code>user name=Ann</code></td><td><code>user name</code></td><td><code>user_name</code></td><td>space → underscore</td></tr>
+<tr><td><code>a%2Eb=c</code></td><td><code>a.b</code></td><td><code>a_b</code></td><td>%2E decodes to dot, then → underscore</td></tr>
+<tr><td><code>a.b=c</code></td><td><code>a.b</code></td><td><code>a_b</code></td><td>dot → underscore</td></tr>
+<tr><td><code>a%5Bb%5D=c</code></td><td><code>a[b]</code></td><td><code>a</code> → nested <code>{b:c}</code></td><td>encoded brackets → nested array</td></tr>
+<tr><td><code>a[b]=c</code></td><td><code>a[b]</code></td><td><code>a</code> → nested <code>{b:c}</code></td><td>brackets → nested array</td></tr>
+<tr><td><code>user_name=Bob</code></td><td><code>user_name</code></td><td><code>user_name</code></td><td>already safe</td></tr>
+</tbody></table>
+
+<h2>The collision that drops a value</h2><p>Take one query string with two distinct names: <code>user.name=Ann&amp;user_name=Bob</code>.</p>
+<ul>
+<li><strong>Node v22.22.2:</strong> keys are <code>["user.name","user_name"]</code>. <code>get("user.name")</code> is <code>Ann</code>, <code>get("user_name")</code> is <code>Bob</code>. Both values survive.</li>
+<li><strong>PHP 8.5.12:</strong> <code>parse_str()</code> returns <code>{"user_name":"Bob"}</code>. The two names collapse to one key and <code>Ann</code> is overwritten — no warning, no error.</li>
+</ul>
+<p>That is the boundary that matters: a key that looks unique in one language can be a duplicate in another. It is not an encoding error on either side; it is a normalization rule that only the receiving parser applies.</p>
+
+<h2>Why encoding the key alone does not fix it</h2><p>Percent-encoding the dot as <code>%2E</code> does not protect the name. PHP decodes <code>%2E</code> back to a dot and then applies the underscore rule, so <code>a%2Eb=c</code> still becomes <code>a_b</code>. Brackets are worse: encoding them as <code>%5B</code>/<code>%5D</code> still produces a nested array in PHP, because <code>parse_str()</code> decodes first and then interprets bracket syntax. The only reliable fix is to avoid those characters in keys on both sides, or to read the raw key list before any parser normalizes it.</p>
+
+<h2>Related boundaries</h2><p>For repeated names and values disappearing through <code>get()</code> or object conversion, see <a href="/url-encode-repeated-query-parameters/">repeated query parameters</a>. For the general key/value anatomy of a query string, see <a href="/query-parameters/">query parameters explained</a>. For encoding the value rather than the name, see the query-value boundary labs linked from <a href="/query-value-special-characters/">query-value special characters</a>. For the escape-prefix rule, see the <a href="/percent-encoding/">percent-encoding guide</a>.</p>
+
+<p><a href="/downloads/query-parameter-name-fixtures.csv">Download the reproducible fixture CSV (7 rows + collision case)</a> — every row is the raw query string, both parsers' keys, and the normalization rule.</p>
+<footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></main><script>
+const q=document.getElementById('q'),o=document.getElementById('out');
+function run(){
+  const p=new URLSearchParams(q.value);
+  const keys=[...p.keys()];
+  const entries=[...p.entries()];
+  o.textContent=JSON.stringify({
+    note:'Node URLSearchParams key list only. This lab does not emulate PHP parse_str; the PHP column is in the measured table and fixture CSV.',
+    keys:keys,
+    unique_keys:[...new Set(keys)],
+    entries:entries
+  },null,2);
+}
+document.getElementById('run').onclick=run;run();
+</script></body></html>
