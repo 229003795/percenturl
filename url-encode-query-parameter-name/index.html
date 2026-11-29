@@ -25,6 +25,7 @@
 <h2>Related boundaries</h2><p>A bracket in a key goes one layer deeper: PHP rebuilds it as a nested array and can silently drop a scalar value that shares the same prefix. See <a href="/url-encode-bracket-query-parameter/">bracket query parameters</a> for the measured shape change. For repeated names and values disappearing through <code>get()</code> or object conversion, see <a href="/url-encode-repeated-query-parameters/">repeated query parameters</a>. For the general key/value anatomy of a query string, see <a href="/query-parameters/">query parameters explained</a>. For encoding the value rather than the name, see the query-value boundary labs linked from <a href="/query-value-special-characters/">query-value special characters</a>. For the escape-prefix rule, see the <a href="/percent-encoding/">percent-encoding guide</a>.</p>
 
 <p><a href="/downloads/query-parameter-name-fixtures.csv">Download the reproducible fixture CSV (7 rows + collision case)</a> — every row is the raw query string, both parsers' keys, and the normalization rule.</p>
+<p>Names are not the only place a malformed escape changes the bytes: see <a href="/url-encode-malformed-percent-query-value/">malformed percent in a query value</a> for the byte-level table where Node replaces <code>%FF</code> with U+FFFD and PHP keeps <code>FF</code>.</p>
 <footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></main><script>
 const q=document.getElementById('q'),o=document.getElementById('out');
 function run(){

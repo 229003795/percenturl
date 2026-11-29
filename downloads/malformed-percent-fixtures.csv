@@ -1,0 +1,9 @@
+id,raw_query,node_get,node_get_bytes,node_decodeURIComponent,node_decode_bytes,php_parse_str_bytes,php_rawurldecode_bytes
+truncated-bare,x=%,%,25,THROW URIError: URI malformed,THROW,25,25
+truncated-onehex,x=%A,%A,25 41,THROW URIError: URI malformed,THROW,25 41,25 41
+bad-hex,x=%zz,%zz,25 7A 7A,THROW URIError: URI malformed,THROW,25 7A 7A,25 7A 7A
+bad-hex-mixed,x=%G0,%G0,25 47 30,THROW URIError: URI malformed,THROW,25 47 30,25 47 30
+lone-ff,x=%FF,�,EF BF BD,�,EF BF BD,FF,FF
+invalid-seq,x=%C3%28,�(,EF BF BD 28,�(,EF BF BD 28,C3 28,C3 28
+valid-utf8,x=%C3%A9,é,C3 A9,é,C3 A9,C3 A9,C3 A9
+double-encoded,x=%2520,%20,25 32 30, ,20,25 32 30,20

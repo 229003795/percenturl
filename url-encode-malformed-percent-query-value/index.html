@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>URL Encode Malformed Percent in a Query Value: Node throws, PHP keeps the bytes</title><meta name="description" content="A broken percent escape in a query value is not handled the same way by the two runtimes. Node URLSearchParams turns %FF into U+FFFD replacement bytes and makes decodeURIComponent throw URIError on %zz. PHP parse_str keeps the literal. Measured on Node v22.22.2 and PHP 8.5.12 with a byte-level reproducible fixture."><link rel="canonical" href="https://percenturl.com/url-encode-malformed-percent-query-value/"><link rel="stylesheet" href="/assets/site-refresh.css"><style>main{max-width:920px;margin:auto;padding:32px 18px;font:16px/1.65 system-ui,sans-serif}.lab{padding:18px;border:1px solid #ccd6e5;border-radius:12px;background:#f7f9fd}.lab input{width:100%;padding:10px;font:14px ui-monospace,monospace}.lab button{margin-top:10px;padding:10px 15px;background:#2457d6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;background:#edf2f8;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd6e5;padding:8px;text-align:left;font-size:14px}th{background:#edf2f8}table th{color:#52627a !important}.footer{border-top:1px solid #ccd6e5;margin-top:32px;padding-top:16px;font-size:14px}h2{margin-top:2rem;border-bottom:1px solid #ccd6e5;padding-bottom:.35rem}.bad{color:#b3261e;font-weight:600}.ok{color:#1b6b2f;font-weight:600}code{background:#edf2f8;padding:1px 5px;border-radius:4px}</style></head><body><main><article>
+
+<h1>A broken <code>%</code> in a query value corrupts your data silently — one runtime throws, the other keeps the bytes</h1>
+
+<p class="lead">Send <code>x=%FF</code> and Node <code>URLSearchParams.get('x')</code> hands you the U+FFFD replacement character — the bytes are already changed to <code>EF BF BD</code> before your code sees them. Send <code>x=%zz</code> and the same call keeps the literal <code>%zz</code>, but the very common follow-up <code>decodeURIComponent(params.get('x'))</code> throws <code class="bad">URIError: URI malformed</code> and takes the request down. PHP <code>parse_str</code> keeps both literals byte-for-byte and never throws. Same URL, different runtime, different data.</p>
+
+<p>This is the decoding layer below the nine single-character value pages: those cover how to <em>encode</em> a legal character. This page covers what happens when the percent escape is already broken — truncated <code>%</code>, bad hex <code>%zz</code>, or a valid-looking escape that decodes to invalid UTF-8. That distinction is the whole answer, and it is not on the URL decoder page, which only measures a single <code>decodeURIComponent</code> call.</p>
+
+<div class="lab">
+<label for="q">Raw query string</label>
+<input id="q" value="x=%zz">
+<button id="run">Parse in Node</button>
+<pre id="out"></pre>
+</div>
+
+<h2>Measured output — Node v22.22.2 vs PHP 8.5.12</h2>
+<p>Every row was run locally. <code>get()/parse_str</code> is what the parser hands back at first read; the decode columns are the explicit second step. Bytes are hex (UTF-8 for Node, raw bytes for PHP). The last column is the PHP byte result after <code>rawurldecode</code>.</p>
+
+<table>
+<thead><tr><th>Raw query</th><th>Node <code>get()</code></th><th>Node <code>decodeURIComponent</code></th><th>Node bytes</th><th>PHP <code>parse_str</code> bytes</th><th>PHP <code>rawurldecode</code> bytes</th></tr></thead>
+<tbody>
+<tr><td><code>x=%</code></td><td><code>%</code></td><td class="bad">THROW URIError</td><td><code>25</code> → THROW</td><td><code>25</code></td><td><code>25</code></td></tr>
+<tr><td><code>x=%A</code></td><td><code>%A</code></td><td class="bad">THROW URIError</td><td><code>25 41</code> → THROW</td><td><code>25 41</code></td><td><code>25 41</code></td></tr>
+<tr><td><code>x=%zz</code></td><td><code>%zz</code></td><td class="bad">THROW URIError</td><td><code>25 7A 7A</code> → THROW</td><td><code>25 7A 7A</code></td><td><code>25 7A 7A</code></td></tr>
+<tr><td><code>x=%G0</code></td><td><code>%G0</code></td><td class="bad">THROW URIError</td><td><code>25 47 30</code> → THROW</td><td><code>25 47 30</code></td><td><code>25 47 30</code></td></tr>
+<tr><td><code>x=%FF</code></td><td class="bad">U+FFFD</td><td>U+FFFD</td><td class="bad">EF BF BD</td><td class="bad">FF</td><td class="bad">FF</td></tr>
+<tr><td><code>x=%C3%28</code></td><td class="bad">U+FFFD + (</td><td>U+FFFD + (</td><td class="bad">EF BF BD 28</td><td class="bad">C3 28</td><td class="bad">C3 28</td></tr>
+<tr><td><code>x=%C3%A9</code></td><td class="ok">é</td><td class="ok">é</td><td><code>C3 A9</code></td><td><code>C3 A9</code></td><td><code>C3 A9</code></td></tr>
+<tr><td><code>x=%2520</code></td><td><code>%20</code></td><td><code>space</code></td><td><code>25 32 30</code> → <code>20</code></td><td><code>25 32 30</code></td><td><code>20</code></td></tr>
+</tbody>
+</table>
+
+<h2>What actually breaks</h2>
+
+<p><strong>1. The invalid byte is already replaced before your code reads it.</strong> <code>x=%FF</code> is not a legal UTF-8 sequence. Node's <code>URLSearchParams.get('x')</code> returns U+FFFD and the bytes are <code>EF BF BD</code> — three bytes where the URL carried one. PHP's <code>parse_str</code> keeps the single raw byte <code>FF</code>. If you hash, sign, or store that value, Node and PHP are working on different data and no error is raised on either side. This is the silent-corruption case: nothing throws, the value just isn't the one that was sent.</p>
+
+<p><strong>2. The two decode steps disagree about malformed hex.</strong> For <code>%</code>, <code>%A</code>, <code>%zz</code> and <code>%G0</code>, both parsers keep the literal text. But calling <code>decodeURIComponent</code> on that literal throws <code>URIError</code> in Node, while PHP's <code>rawurldecode</code> returns the literal unchanged. A common pattern — <code>decodeURIComponent(params.get(key))</code> as a defensive second pass — therefore turns a harmless literal into a 500 in Node and a no-op in PHP.</p>
+
+<p><strong>3. Truncated multi-byte sequences split differently.</strong> <code>%C3%28</code> is a lead byte followed by a non-continuation byte. Node replaces just the bad lead byte: <code>EF BF BD 28</code> (U+FFFD then a literal <code>(</code>). PHP keeps the original two bytes <code>C3 28</code>. The decoded string length differs between runtimes even though neither reports an error.</p>
+
+<p><strong>Control rows.</strong> <code>%C3%A9</code> is valid UTF-8 and both runtimes produce <code>C3 A9</code> (é) — the byte-identical case. <code>%2520</code> is a double-encoded space: both parsers hand back the literal <code>%20</code> (<code>25 32 30</code>); only the explicit decode step turns it into a space (<code>20</code>). Neither row is a bug — they are there so you can tell a bad escape from a merely double-encoded one.</p>
+
+<h2>Why "it decoded without an error" is not a pass</h2>
+<p>The decoder page covers a bare <code>%</code> in a single <code>decodeURIComponent</code> call. The measurement here is one level down: what the <em>query parser</em> returns before you decode, and whether the second step agrees. A value can survive parsing in both runtimes and still be wrong — <code>%FF</code> is accepted by both, and the two runtimes hold different bytes from that moment on. There is no exception to catch in that case.</p>
+
+<h2>Reproduce it</h2>
+<p>All three facts come from local runs on Node v22.22.2 and PHP 8.5.12. The fixture carries the raw query, Node's <code>get()</code> value and bytes, the <code>decodeURIComponent</code> result or thrown error, and the PHP <code>parse_str</code> / <code>rawurldecode</code> bytes for every row. Node round-trip through <code>URLSearchParams</code> serialization passed 8/8.</p>
+
+<p><a href="/downloads/malformed-percent-fixtures.csv">Download the reproducible fixture CSV (8 cases)</a> — byte-level, one row per input, generated from the actual runtime output.</p>
+
+<h2>Related boundaries</h2>
+<p>For a legal percent sign used as data in a value, see <a href="/url-encode-percent-query-value/">encode a percent sign in a query value</a>. For a single decode call on a bare <code>%</code>, see the <a href="/url-decoder/">URL decoder</a>. For the uppercase/lowercase hex question that is <em>not</em> a decode failure, see <a href="/url-encode-hex-case-query-value/">hex case in a query value</a>. For how parameter names — not values — are rewritten, see <a href="/url-encode-query-parameter-name/">query parameter name encoding</a>.</p>
+
+<footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></article></main><script>
+const q=document.getElementById('q'),o=document.getElementById('out');
+function run(){
+  const p=new URLSearchParams(q.value);
+  const got=p.get('x');
+  let dec,err='';
+  try{dec=decodeURIComponent(got);}catch(e){err=e.name+': '+e.message;}
+  const bx=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+  o.textContent=JSON.stringify({
+    node:document.querySelector('meta[name=description]').content.match(/Node v[\d.]+/)[0],
+    get_x:got,get_x_bytes:bx(got),
+    decodeURIComponent:err?('THROW '+err):dec,
+    decode_bytes:err?'THROW':bx(dec),
+    roundtrip_ok:new URLSearchParams(p.toString()).get('x')===got
+  },null,2);
+}
+document.getElementById('run').onclick=run;run();
+</script></body></html>
