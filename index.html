@@ -267,7 +267,7 @@
 
   <!-- percent-encoding character reference table -->
   <section class="more task-hub" aria-labelledby="related-guides-title"><p class="more-sub">Reproduce our decoder checks: <a href="https://github.com/229003795/percenturl-decoder-regressions">PercentURL decoder regression scripts and source code on GitHub</a>.</p><div class="task-hub-head"><div><p class="tool-kicker">TROUBLESHOOTING LABS</p><h2 id="related-guides-title">Related troubleshooting guides</h2><p class="more-sub">Reproduce a specific failure with tested examples and runnable code.</p></div></div><div class="task-groups"><section class="task-group" aria-labelledby="related-group-0"><div class="task-group-title"><span class="task-icon " aria-hidden="true">↗</span><h3 id="related-group-0">Base32 formats</h3></div><a class="task-link" href="/base-32-encoder-url-padding/"><span><strong>Base32 padding</strong><small>Keep padding separate from URL parameters</small></span><span class="task-arrow" aria-hidden="true">↗</span></a><a class="task-link" href="/base32hex-non-base32-digit-found/"><span><strong>Base32hex alphabet mismatch</strong><small>Diagnose errors and silently wrong decoded bytes</small></span><span class="task-arrow" aria-hidden="true">↗</span></a><a class="task-link" href="/crockford-base32-check-symbol-mismatch/"><span><strong>Crockford check symbols</strong><small>Understand why stripping = breaks validation</small></span><span class="task-arrow" aria-hidden="true">↗</span></a></section><section class="task-group" aria-labelledby="related-group-1"><div class="task-group-title"><span class="task-icon teal" aria-hidden="true">↙</span><h3 id="related-group-1">Text & bytes</h3></div><a class="task-link" href="/ascii-encoder-unicodeencodeerror-data-loss/"><span><strong>ASCII conversion errors</strong><small>See how ignore and replace lose data</small></span><span class="task-arrow" aria-hidden="true">↗</span></a><a class="task-link" href="/base64-to-string-invalid-utf8/"><span><strong>Base64 and invalid UTF-8</strong><small>Keep original bytes when text decoding fails</small></span><span class="task-arrow" aria-hidden="true">↗</span></a></section><section class="task-group" aria-labelledby="related-group-2"><div class="task-group-title"><span class="task-icon amber" aria-hidden="true">i</span><h3 id="related-group-2">JWT parsing</h3></div><a class="task-link" href="/jwt-token-decode-duplicate-claims/"><span><strong>Duplicate JWT claims</strong><small>Catch repeated names before parsing hides them</small></span><span class="task-arrow" aria-hidden="true">↗</span></a><a class="task-link" href="/jwt-token-decode-integer-precision/"><span><strong>JWT integer precision</strong><small>Find numeric IDs that change after JSON.parse</small></span><span class="task-arrow" aria-hidden="true">↗</span></a></section></div></section>
-<details class="tbl">
+<details class="tbl" id="charTable">
     <summary>Percent-encoding character reference table (click to expand)</summary>
     <p class="help">Every printable ASCII character and how it looks under percent-encoding. Green = left as-is, blue = encoded. Use the search box to find one.</p>
     <div class="tblsearch">
@@ -563,8 +563,14 @@ function renderRows(filter){
     tbody.appendChild(tr);
   }
 }
-renderRows('');
-document.getElementById('tblSearch').addEventListener('input',e=>renderRows(e.target.value));
+// The reference table is inside a collapsed <details>. Rendering its 95 rows on
+// load adds ~380 nodes to the initial layout even while hidden, which inflates
+// main-thread style/layout work. Render once on first reveal or first search.
+let rowsRendered=false;
+function ensureRows(){ if(rowsRendered) return; rowsRendered=true; renderRows(''); }
+const charTable=document.getElementById('charTable');
+if(charTable) charTable.addEventListener('toggle',()=>{ if(charTable.open) ensureRows(); });
+document.getElementById('tblSearch').addEventListener('input',e=>{ ensureRows(); renderRows(e.target.value); });
 </script>
 <script src="/assets/detail-enhancements.js" defer></script>
 <script src="/assets/analytics-consent.js" defer></script>
