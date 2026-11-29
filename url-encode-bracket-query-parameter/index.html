@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>URL Encode Bracket Query Parameter: PHP nests the key and silently drops your value</title><meta name="description" content="A bracket in a query parameter name is a structure instruction to PHP parse_str, not data. user=Ann and user[name]=Bob collapse to one nested array and Ann is silently dropped. Node URLSearchParams keeps both keys. Measured on Node v22.22.2 and PHP 8.5.12 with a reproducible fixture."><link rel="canonical" href="https://percenturl.com/url-encode-bracket-query-parameter/"><link rel="stylesheet" href="/assets/site-refresh.css"><style>main{max-width:920px;margin:auto;padding:32px 18px;font:16px/1.65 system-ui,sans-serif}.lab{padding:18px;border:1px solid #ccd6e5;border-radius:12px;background:#f7f9fd}.lab input{width:100%;padding:10px;font:14px ui-monospace,monospace}.lab button{margin-top:10px;padding:10px 15px;background:#2457d6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;background:#edf2f8;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd6e5;padding:8px;text-align:left}th{background:#edf2f8}.footer{border-top:1px solid #ccd6e5;margin-top:32px;padding-top:16px;font-size:14px}h2{margin-top:2rem;border-bottom:1px solid #ccd6e5;padding-bottom:.35rem}code{background:#edf2f8;padding:1px 4px;border-radius:4px}</style></head><body><main><article>
+<p>Query key structure lab · Node v22.22.2 · PHP 8.5.12 · Measured November 29, 2026</p>
+<h1>A bracket in a query key makes PHP rebuild the value — Ann silently disappears</h1>
+<p><strong>A bracket in a query parameter name is not data to PHP — it is a structure instruction.</strong> <code>parse_str('user[name]=Ann')</code> returns <code>{"user":{"name":"Ann"}}</code>, while Node <code>URLSearchParams</code> returns one literal key <code>user[name]</code>. Send both <code>user=Ann</code> and <code>user[name]=Bob</code> and PHP keeps only the last structure: <code>{"user":{"name":"Bob"}}</code>. Ann is gone, with no error and no warning. Percent-encoding the bracket as <code>%5B</code> / <code>%5D</code> does not help: PHP decodes first, then builds the array.</p>
+<p>This is the layer below parameter-name rewriting. A dot or space in a key becomes an underscore; a bracket in a key changes the <em>shape</em> of the value — string to array to object. The value did not change on the wire; the parser changed what it means.</p>
+
+<h2>Measured: the same query, two runtimes</h2>
+<p>Node v22.22.2 <code>URLSearchParams</code> and PHP 8.5.12 <code>parse_str</code>, run on the eight raw query strings below. Every PHP cell is the actual output of <code>json_encode(parse_str(...))</code>; every Node cell is the actual key list and entries.</p>
+<table>
+<tr><th>Raw query</th><th>Node v22.22.2 — keys / entries</th><th>PHP 8.5.12 — parse_str</th></tr>
+<tr><td><code>user[name]=Ann</code></td><td>key <code>user[name]</code> → <code>Ann</code></td><td><code>{"user":{"name":"Ann"}}</code></td></tr>
+<tr><td><code>user%5Bname%5D=Ann</code></td><td>key <code>user[name]</code> → <code>Ann</code> (bracket decoded)</td><td><code>{"user":{"name":"Ann"}}</code></td></tr>
+<tr><td><code>user=Ann&amp;user[name]=Bob</code></td><td>two keys: <code>user</code>=Ann, <code>user[name]</code>=Bob</td><td><code>{"user":{"name":"Bob"}}</code> — <strong>Ann dropped</strong></td></tr>
+<tr><td><code>user[name]=Ann&amp;user=Bob</code></td><td>two keys: <code>user[name]</code>=Ann, <code>user</code>=Bob</td><td><code>{"user":"Bob"}</code> — <strong>Ann dropped</strong></td></tr>
+<tr><td><code>a[]=x&amp;a[]=y</code></td><td>one key <code>a[]</code>, two entries x and y</td><td><code>{"a":["x","y"]}</code></td></tr>
+<tr><td><code>a[0]=x&amp;a[1]=y</code></td><td>keys <code>a[0]</code>, <code>a[1]</code></td><td><code>{"a":["x","y"]}</code> — a JSON array</td></tr>
+<tr><td><code>a[1]=x&amp;a[0]=y</code></td><td>keys <code>a[1]</code>, <code>a[0]</code></td><td><code>{"a":{"1":"x","0":"y"}}</code> — a JSON object</td></tr>
+<tr><td><code>a[b][c]=z</code></td><td>one key <code>a[b][c]</code></td><td><code>{"a":{"b":{"c":"z"}}}</code></td></tr>
+</table>
+
+<h2>The collision that drops Ann</h2>
+<p>Two different names, one shared prefix. In Node, <code>user=Ann&amp;user[name]=Bob</code> is two independent entries and <code>get("user")</code> is still <code>Ann</code>. In PHP the bracket tells <code>parse_str</code> that <code>user</code> is an array, so the scalar <code>Ann</code> is overwritten by the structure that arrives later. Reverse the order — <code>user[name]=Ann&amp;user=Bob</code> — and the scalar that arrives last wins instead: <code>{"user":"Bob"}</code>. Either way one of the two values is silently lost.</p>
+<p>The same shape change happens with no collision at all. <code>a[0]=x&amp;a[1]=y</code> produces a JSON array, but <code>a[1]=x&amp;a[0]=y</code> produces an object with keys <code>"1"</code> and <code>"0"</code>. Nothing about the characters changed except their order, yet a consumer doing <code>Array.isArray(a)</code> gets <code>true</code> in one case and <code>false</code> in the other.</p>
+
+<h2>Why encoding the bracket does not fix it</h2>
+<p>The obvious defense is to percent-encode the bracket so it travels as literal data. It does not work here. <code>user[name]=Ann</code> and <code>user%5Bname%5D=Ann</code> produce the identical PHP output <code>{"user":{"name":"Ann"}}</code>: <code>parse_str</code> decodes the key first, then applies its bracket rule. Node's <code>URLSearchParams</code> reaches the same key <code>user[name]</code> either way, and its serialized form re-encodes the bracket to <code>user%5Bname%5D=Ann</code> — the round-trip is byte-stable across the eight fixtures. So encoding preserves the bytes but does not change the parser's interpretation.</p>
+<p>If your application needs a key that literally contains <code>[</code> and <code>]</code>, a PHP parser will never treat it as a flat key. Decide the contract first: either reserve brackets for structure and accept the nesting, or reject keys containing brackets at the boundary.</p>
+
+<h2>Try it in Node</h2>
+<section class="lab"><label for="q">Raw query string</label><input id="q" value="user=Ann&user[name]=Bob"><p><button id="run">Parse keys</button></p><pre id="out" aria-live="polite"></pre></section>
+<p class="note">This lab shows the Node side only. It does not emulate PHP <code>parse_str</code>; the PHP column above is measured output.</p>
+
+<h2>Related boundaries</h2>
+<p>A bracket is one way a key changes shape. A dot or a space is a different rewrite that also silently drops a value: see <a href="/url-encode-query-parameter-name/">query parameter name encoding</a> for the key-level normalization table. For two names with the same key and multiple values, see <a href="/url-encode-repeated-query-parameters/">repeated query parameters</a>. For the general three array conventions and which parser preserves duplicates, see <a href="/query-parameters/">query parameters explained</a>.</p>
+<p><a href="/downloads/bracket-query-fixtures.csv">Download the reproducible fixture CSV (8 cases)</a> — raw query, Node keys and entries, Node serialized form and round-trip check, and the PHP <code>parse_str</code> output for every row.</p>
+<footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></article></main><script>
+const q=document.getElementById('q'),o=document.getElementById('out');
+function run(){
+  const p=new URLSearchParams(q.value);
+  o.textContent=JSON.stringify({
+    note:'Node URLSearchParams keys only; PHP parse_str column is in the measured table and fixture CSV.',
+    keys:[...p.keys()],
+    unique_keys:[...new Set(p.keys())],
+    entries:[...p.entries()],
+    serialized:p.toString()
+  },null,2);
+}
+document.getElementById('run').onclick=run;run();
+</script></body></html>
