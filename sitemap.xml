@@ -251,7 +251,8 @@
   <url>
     <loc>https://percenturl.com/url-encode-query-parameter-name/</loc>
   <url><loc>https://percenturl.com/url-encode-bracket-query-parameter/</loc>
-  <url><loc>https://percenturl.com/url-encode-malformed-percent-query-value/</loc></url></url>
+  <url><loc>https://percenturl.com/url-encode-malformed-percent-query-value/</loc>
+  <url><loc>https://percenturl.com/url-encode-empty-query-parameter-key/</loc></url></url></url>
     <lastmod>2026-11-28</lastmod>
   </url>
 </urlset>

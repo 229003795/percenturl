@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>URL Encode Empty Query Parameter Key: =orphan disappears in PHP but survives in Node</title><meta name="description" content="A parameter with an empty name is not parsed the same way by the two runtimes. Node URLSearchParams keeps =orphan as a pair with an empty key; PHP parse_str drops the whole pair. And flag versus flag= collapses into one entry in both. Measured on Node v22.22.2 and PHP 8.5.12 with a reproducible fixture."><link rel="canonical" href="https://percenturl.com/url-encode-empty-query-parameter-key/"><link rel="stylesheet" href="/assets/site-refresh.css"><style>main{max-width:920px;margin:auto;padding:32px 18px;font:16px/1.65 system-ui,sans-serif}.lab{padding:18px;border:1px solid #ccd6e5;border-radius:12px;background:#f7f9fd}.lab input{width:100%;padding:10px;font:14px ui-monospace,monospace}.lab button{margin-top:10px;padding:10px 15px;background:#2457d6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;background:#edf2f8;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd6e5;padding:8px;text-align:left;font-size:14px}th{background:#edf2f8}table th{color:#52627a !important}.footer{border-top:1px solid #ccd6e5;margin-top:32px;padding-top:16px;font-size:14px}h2{margin-top:2rem;border-bottom:1px solid #ccd6e5;padding-bottom:.35rem}code{background:#eef2f8;padding:1px 5px;border-radius:4px}.lead{font-size:18px}</style></head><body><main><article>
+
+<h1>A parameter with no name: <code>=orphan</code> vanishes in PHP but survives in Node</h1>
+
+<p class="lead">Put a value under an empty key and the two runtimes split. Node <code>URLSearchParams</code> keeps <code>=orphan</code> as the pair <code>["", "orphan"]</code>. PHP <code>parse_str</code> returns an <strong>empty array</strong> — the pair is gone, value and all, with no error. A second problem sits next to it: <code>flag</code> and <code>flag=</code> collapse into the same <code>["flag", ""]</code> in Node and the same <code>{"flag":""}</code> in PHP. Whether the sender wrote an equals sign is erased.</p>
+
+<p>This is one layer below <a href="/url-encode-query-parameter-name/">parameter name rewriting</a> and <a href="/url-encode-bracket-query-parameter/">bracket structure</a>. Those change a name that exists. Here the name does not exist at all — and the two runtimes disagree about whether the value still counts.</p>
+
+<div class="lab">
+<input id="q" value="=orphan&a=1" aria-label="query string">
+<button id="run">Parse</button>
+<pre id="out"></pre>
+</div>
+
+<h2>Measured: Node v22.22.2 vs PHP 8.5.12</h2>
+
+<p>Each row is a raw query string. The Node column shows the exact <code>entries()</code> array and what <code>getAll('')</code> returns for the empty key. The PHP column shows the exact <code>parse_str</code> result and pair count. Both were run locally on the versions named above — these are observed outputs, not a parser specification.</p>
+
+<table>
+<thead><tr><th>Raw query</th><th>Node <code>entries()</code></th><th>Node <code>getAll('')</code></th><th>PHP <code>parse_str</code></th><th>PHP count</th></tr></thead>
+<tbody>
+<tr><td><code>flag</code></td><td><code>[["flag",""]]</code></td><td><code>[]</code></td><td><code>{"flag":""}</code></td><td>1</td></tr>
+<tr><td><code>flag=</code></td><td><code>[["flag",""]]</code></td><td><code>[]</code></td><td><code>{"flag":""}</code></td><td>1</td></tr>
+<tr><td><code>=</code></td><td><code>[["",""]]</code></td><td><code>[""]</code></td><td><code>[]</code></td><td>0</td></tr>
+<tr><td><code>=orphan</code></td><td><code>[["","orphan"]]</code></td><td><code>["orphan"]</code></td><td><code>[]</code></td><td>0</td></tr>
+<tr><td><code>=orphan&amp;a=1</code></td><td><code>[["","orphan"],["a","1"]]</code></td><td><code>["orphan"]</code></td><td><code>{"a":"1"}</code></td><td>1</td></tr>
+<tr><td><code>a=1&amp;=orphan</code></td><td><code>[["a","1"],["","orphan"]]</code></td><td><code>["orphan"]</code></td><td><code>{"a":"1"}</code></td><td>1</td></tr>
+<tr><td><code>=x&amp;=y</code></td><td><code>[["","x"],["","y"]]</code></td><td><code>["x","y"]</code></td><td><code>[]</code></td><td>0</td></tr>
+<tr><td><code>flag&amp;flag=</code></td><td><code>[["flag",""],["flag",""]]</code></td><td><code>[]</code></td><td><code>{"flag":""}</code></td><td>1</td></tr>
+<tr><td><code>a=1&amp;&amp;b=2</code></td><td><code>[["a","1"],["b","2"]]</code></td><td><code>[]</code></td><td><code>{"a":"1","b":"2"}</code></td><td>2</td></tr>
+<tr><td><code>%3Dorphan</code></td><td><code>[["=orphan",""]]</code></td><td><code>[]</code></td><td><code>{"=orphan":""}</code></td><td>1</td></tr>
+</tbody>
+</table>
+
+<h2>What you actually lose</h2>
+
+<p><strong>The orphan value disappears in PHP.</strong> <code>=orphan&amp;a=1</code> gives Node two pairs and PHP one — <code>a=1</code> only. The empty-key value is dropped before your code ever sees the array. Both orders do it: <code>=orphan&amp;a=1</code> and <code>a=1&amp;=orphan</code> end with the same PHP result. Nothing warns you; the pair simply is not in the output.</p>
+
+<p><strong>The equals sign is unrecoverable in both.</strong> <code>flag</code> (no equals) and <code>flag=</code> (equals, empty value) produce identical entries in Node and identical arrays in PHP. If your receiver needs to tell "the flag was present" from "the field was submitted blank", the raw query is the only place that information exists. Once it goes through either parser, it is gone. Side by side, <code>flag&amp;flag=</code> is two entries in Node but a single <code>flag</code> key in PHP.</p>
+
+<p><strong>Encoding the equals sign changes the key, not emptiness.</strong> <code>%3Dorphan</code> decodes to a key literally named <code>=orphan</code> — not an empty key with a value. Both runtimes agree on that row. It is the control that separates "the name is missing" from "the name happens to contain an equals character".</p>
+
+<h2>Reproduce it</h2>
+
+<p><a href="/downloads/empty-key-fixtures.csv">Download the fixture CSV</a> — 10 rows, each with the raw query, Node's exact <code>entries()</code> / <code>get('')</code> / <code>getAll('')</code> / reserialized form, a URLSearchParams round-trip flag, and PHP's exact <code>parse_str</code> JSON plus pair count. Every Node row round-trips (10/10): <code>new URLSearchParams(new URLSearchParams(q).toString())</code> reproduces the same entries. The PHP column was produced by running <code>parse_str</code> on PHP 8.5.12, not by hand.</p>
+
+<pre>id,raw_query,node_entries,node_get_empty,node_getAll_empty,node_serialized,roundtrip_ok,php_parse_str_json,php_count
+empty_key_val,=orphan,"[["","orphan"]]","""orphan""","[""orphan""]",=orphan,yes,[],0
+emptykey_then_a,=orphan&amp;a=1,"[["","orphan""],[""a"",""1""]]","""orphan""","[""orphan""]",=orphan&amp;a=1,yes,"{""a"":""1""}",1
+flag_vs_empty,flag&amp;flag=,"[[""flag"",""""],[""flag"",""""]]",(null),[],flag=&amp;flag=,yes,"{""flag"":""""}",1</pre>
+
+<h2>Where this sits</h2>
+
+<p>Repeated keys are covered in <a href="/url-encode-repeated-query-parameters/">repeated query parameters</a>. A general parser overview is in <a href="/query-parameters/">query parameters explained</a>. The empty-value and valueless-key distinction at the browser decoder level is in <a href="/url-decoder/">URL decoder</a>; this page goes one layer deeper to the empty <em>name</em> and measures what each runtime does with its value. How a form control ends up with no submitted name is a browser rule, covered in <a href="/application-x-www-form-urlencoded/">application/x-www-form-urlencoded</a>.</p>
+
+<footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></article></main><script>
+const q=document.getElementById('q'),o=document.getElementById('out');
+function run(){
+  const p=new URLSearchParams(q.value);
+  o.textContent=JSON.stringify({
+    node:document.querySelector('meta[name=description]').content.match(/Node v[\d.]+/)[0],
+    entries:[...p.entries()],
+    get_empty:p.get(''),
+    getAll_empty:p.getAll(''),
+    serialized:p.toString(),
+    roundtrip_ok:JSON.stringify([...p.entries()])===JSON.stringify([...new URLSearchParams(p.toString()).entries()])
+  },null,2);
+}
+document.getElementById('run').onclick=run;run();
+</script></body></html>

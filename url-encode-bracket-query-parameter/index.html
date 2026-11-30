@@ -33,6 +33,7 @@
 <h2>Related boundaries</h2>
 <p>A bracket is one way a key changes shape. A dot or a space is a different rewrite that also silently drops a value: see <a href="/url-encode-query-parameter-name/">query parameter name encoding</a> for the key-level normalization table. For two names with the same key and multiple values, see <a href="/url-encode-repeated-query-parameters/">repeated query parameters</a>. For the general three array conventions and which parser preserves duplicates, see <a href="/query-parameters/">query parameters explained</a>.</p>
 <p><a href="/downloads/bracket-query-fixtures.csv">Download the reproducible fixture CSV (8 cases)</a> — raw query, Node keys and entries, Node serialized form and round-trip check, and the PHP <code>parse_str</code> output for every row.</p>
+<p>Brackets give a key a structure; an <em>empty</em> key has no name to structure at all. See <a href="/url-encode-empty-query-parameter-key/">empty query parameter key</a> for the layer where <code>=orphan</code> is kept in Node but dropped by PHP.</p>
 <footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></article></main><script>
 const q=document.getElementById('q'),o=document.getElementById('out');
 function run(){

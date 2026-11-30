@@ -26,6 +26,7 @@
 
 <p><a href="/downloads/query-parameter-name-fixtures.csv">Download the reproducible fixture CSV (7 rows + collision case)</a> — every row is the raw query string, both parsers' keys, and the normalization rule.</p>
 <p>Names are not the only place a malformed escape changes the bytes: see <a href="/url-encode-malformed-percent-query-value/">malformed percent in a query value</a> for the byte-level table where Node replaces <code>%FF</code> with U+FFFD and PHP keeps <code>FF</code>.</p>
+<p>One layer below a rewritten name is a name that does not exist: <code>=orphan</code> survives in Node but PHP <code>parse_str</code> drops the whole pair. See <a href="/url-encode-empty-query-parameter-key/">empty query parameter key</a> for the measured Node-versus-PHP table.</p>
 <footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></main><script>
 const q=document.getElementById('q'),o=document.getElementById('out');
 function run(){

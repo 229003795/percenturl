@@ -1,0 +1,11 @@
+id,raw_query,node_entries,node_get_empty,node_getAll_empty,node_serialized,roundtrip_ok,php_parse_str_json,php_count
+bare_flag,flag,"[[""flag"",""""]]",(null),[],flag=,yes,"{""flag"":""""}",1
+empty_value,flag=,"[[""flag"",""""]]",(null),[],flag=,yes,"{""flag"":""""}",1
+empty_key_only,=,"[["""",""""]]","""""","[""""]",=,yes,[],0
+empty_key_val,=orphan,"[["""",""orphan""]]","""orphan""","[""orphan""]",=orphan,yes,[],0
+emptykey_then_a,=orphan&a=1,"[["""",""orphan""],[""a"",""1""]]","""orphan""","[""orphan""]",=orphan&a=1,yes,"{""a"":""1""}",1
+a_then_emptykey,a=1&=orphan,"[[""a"",""1""],["""",""orphan""]]","""orphan""","[""orphan""]",a=1&=orphan,yes,"{""a"":""1""}",1
+two_emptykeys,=x&=y,"[["""",""x""],["""",""y""]]","""x""","[""x"",""y""]",=x&=y,yes,[],0
+flag_vs_empty,flag&flag=,"[[""flag"",""""],[""flag"",""""]]",(null),[],flag=&flag=,yes,"{""flag"":""""}",1
+double_amp,a=1&&b=2,"[[""a"",""1""],[""b"",""2""]]",(null),[],a=1&b=2,yes,"{""a"":""1"",""b"":""2""}",2
+encoded_empty,%3Dorphan,"[[""=orphan"",""""]]",(null),[],%3Dorphan=,yes,"{""=orphan"":""""}",1
