@@ -1,0 +1,10 @@
+id,input,node_decoded,node_second_decode,node_canonical_reencode,node_canonical_roundtrip_ok,node_urlsearchparams_agree,php_rawurldecode,php_second_decode,php_rawurlencode_roundtrip_ok
+"all_hex_url","%68%74%74%70%73%3A%2F%2F%65%78%61%6D%70%6C%65%2E%63%6F%6D","https://example.com","https://example.com","https%3A%2F%2Fexample.com","no","yes","https://example.com","https://example.com","no"
+"utf8_bytes","%E4%BD%A0%E5%A5%BD","你好","你好","%E4%BD%A0%E5%A5%BD","yes","yes","你好","你好","yes"
+"script_payload","%3C%73%63%72%69%70%74%3E%61%6C%65%72%74%28%31%29%3C%2F%73%63%72%69%70%74%3E","<script>alert(1)</script>","<script>alert(1)</script>","%3Cscript%3Ealert(1)%3C%2Fscript%3E","no","yes","<script>alert(1)</script>","<script>alert(1)</script>","no"
+"encoded_delimiters","%2F%61%70%69%2F%76%31%3F%71%3D%61%26%62%3D%32","/api/v1?q=a&b=2","/api/v1?q=a&b=2","%2Fapi%2Fv1%3Fq%3Da%26b%3D2","no","yes","/api/v1?q=a&b=2","/api/v1?q=a&b=2","no"
+"double_layer","%2570%2520%250A","%70%20%0A","p 
+","%2570%2520%250A","yes","yes","%70%20%0A","p 
+","yes"
+"encoded_plus","%2B","+","+","%2B","yes","yes","+","+","yes"
+"control_base64","SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA%3D%3D","no","yes","SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA==","no"

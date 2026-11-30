@@ -250,9 +250,22 @@
   </url>
   <url>
     <loc>https://percenturl.com/url-encode-query-parameter-name/</loc>
-  <url><loc>https://percenturl.com/url-encode-bracket-query-parameter/</loc>
-  <url><loc>https://percenturl.com/url-encode-malformed-percent-query-value/</loc>
-  <url><loc>https://percenturl.com/url-encode-empty-query-parameter-key/</loc></url></url></url>
     <lastmod>2026-11-28</lastmod>
+  </url>
+  <url>
+    <loc>https://percenturl.com/url-encode-bracket-query-parameter/</loc>
+    <lastmod>2026-11-28</lastmod>
+  </url>
+  <url>
+    <loc>https://percenturl.com/url-encode-malformed-percent-query-value/</loc>
+    <lastmod>2026-11-28</lastmod>
+  </url>
+  <url>
+    <loc>https://percenturl.com/url-encode-empty-query-parameter-key/</loc>
+    <lastmod>2026-11-30</lastmod>
+  </url>
+  <url>
+    <loc>https://percenturl.com/decrypt-url/</loc>
+    <lastmod>2026-12-01</lastmod>
   </url>
 </urlset>

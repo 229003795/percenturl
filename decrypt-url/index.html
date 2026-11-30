@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Decrypt URL: No Key Needed — %XX Is Percent-Encoding</title><meta name="description" content="Looking to decrypt a URL? A string full of %XX is percent-encoded, not encrypted: one command restores the original characters. Seven ciphertext-looking strings decoded on Node v22.22.2 and PHP 8.5.12, with a reproducible fixture."><meta name="robots" content="index,follow"><link rel="canonical" href="https://percenturl.com/decrypt-url/"><link rel="stylesheet" href="/assets/site-refresh.css"><style>main{max-width:940px;margin:auto;padding:32px 18px;font:16px/1.65 system-ui,sans-serif}.lab{padding:18px;border:1px solid #ccd6e5;border-radius:12px;background:#f7f9fd}.lab input{width:100%;padding:10px;font:14px ui-monospace,monospace}.lab button{margin-top:10px;padding:10px 15px;background:#2457d6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd6e5;padding:8px;text-align:left;font-size:14px;vertical-align:top}th{background:#edf2f8}table th{color:#52627a !important}.footer{border-top:1px solid #ccd6e5;margin-top:32px;padding-top:16px;font-size:14px}h2{margin-top:2rem;border-bottom:1px solid #ccd6e5;padding-bottom:.35rem}code{background:#eef2f8;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}.lead{font-size:18px}.test{border-left:4px solid #2457d6;background:#f7f9fd;padding:14px 18px;border-radius:8px}td.control{background:#fff8e6}.note{font-size:14px;color:#52627a}</style></head><body><main><article>
+
+<h1>No key, no ciphertext: a “%-encrypted” URL is one command from the original characters</h1>
+
+<p class="lead">If you came to <em>decrypt a URL</em> because a link is full of <code>%68%74%74%70...</code>, stop looking for a key — there isn't one. That text is <strong>percent encoding</strong>, a public spelling of bytes. <code>decodeURIComponent(s)</code> in Node or <code>rawurldecode(s)</code> in PHP turns it straight back into <code>https://example.com</code>. The cost of treating it as encryption is real: you hunt for a password that was never created, and if you keep decoding a doubly encoded value you change its meaning instead of recovering it.</p>
+
+<div class="lab">
+<label for="s" class="note">Paste the string you wanted to “decrypt”:</label>
+<input id="s" value="%68%74%74%70%73%3A%2F%2F%65%78%61%6D%70%6C%65%2E%63%6F%6D" aria-label="percent-encoded string">
+<button id="run">Decode</button>
+<pre id="out"></pre>
+<p class="note">For longer strings and a side-by-side view, use the <a href="/url-decoder/">URL decoder tool</a>.</p>
+</div>
+
+<h2>One command, no key</h2>
+
+<pre>Node  v22.22.2   decodeURIComponent('%68%74%74%70...')  → 'https://example.com'
+PHP   8.5.12     rawurldecode('%68%74%74%70...')         → 'https://example.com'</pre>
+
+<p>There is no algorithm choice, no password prompt and no IV. Both runtimes return the same characters from the same input. That is the whole operation.</p>
+
+<h2>Things that look like ciphertext, decoded for real</h2>
+
+<p>Each row below was run locally on the two versions named above. The “second decode” column shows what happens if you apply the same command a second time — a useful way to see whether anything was actually hidden.</p>
+
+<table>
+<thead><tr><th>Looks like</th><th>Input</th><th>Node <code>decodeURIComponent</code></th><th>PHP <code>rawurldecode</code></th><th>Second decode</th></tr></thead>
+<tbody>
+<tr><td>hex code for every letter</td><td><code>%68%74%74%70%73%3A%2F%2F%65%78%61%6D%70%6C%65%2E%63%6F%6D</code></td><td><code>https://example.com</code></td><td><code>https://example.com</code></td><td>unchanged</td></tr>
+<tr><td>garbled foreign text</td><td><code>%E4%BD%A0%E5%A5%BD</code></td><td><code>你好</code></td><td><code>你好</code></td><td>unchanged</td></tr>
+<tr><td>an encoded attack payload</td><td><code>%3C%73%63%72%69%70%74%3E%61%6C%65%72%74%28%31%29%3C%2F%73%63%72%69%70%74%3E</code></td><td><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></td><td><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></td><td>unchanged</td></tr>
+<tr><td>URL syntax made invisible</td><td><code>%2F%61%70%69%2F%76%31%3F%71%3D%61%26%62%3D%32</code></td><td><code>/api/v1?q=a&amp;b=2</code></td><td><code>/api/v1?q=a&amp;b=2</code></td><td>unchanged</td></tr>
+<tr><td>a nested layer</td><td><code>%2570%2520%250A</code></td><td><code>%70%20%0A</code></td><td><code>%70%20%0A</code></td><td><code>p ␊</code> (space + line feed)</td></tr>
+<tr><td>a plus sign in disguise</td><td><code>%2B</code></td><td><code>+</code></td><td><code>+</code></td><td>unchanged</td></tr>
+<tr class="control"><td><strong>control:</strong> base64-shaped text, no <code>%XX</code> pair</td><td><code>SGVsbG8lMjB3b3JsZA==</code></td><td><code>SGVsbG8lMjB3b3JsZA==</code></td><td><code>SGVsbG8lMjB3b3JsZA==</code></td><td>unchanged</td></tr>
+</tbody>
+</table>
+
+<p><strong>The control row is the one that decides the question.</strong> <code>SGVsbG8lMjB3b3JsZA==</code> looks just as “encrypted” to a human, but it contains no <code>%XX</code> pair, so both decoders leave it byte for byte alone. A real cipher would not pass through a decoder untouched. The other six rows change on the first decode because they are percent-encoded — not because any key was applied.</p>
+
+<h2>The “no decryption here” test</h2>
+
+<div class="test">
+<p>Call it percent encoding, not decryption, when all three hold:</p>
+<ol>
+<li>no key or algorithm is supplied, yet the output is readable text;</li>
+<li>two unrelated runtimes (Node and PHP here) return the same characters;</li>
+<li>a second decode changes only the doubly encoded row and leaves the rest alone.</li>
+</ol>
+<p>An encrypted string fails all three: without a key it stays unreadable, a wrong key gives different bytes, and an extra “decode” is not a defined operation on it.</p>
+</div>
+
+<h2>One output has many spellings</h2>
+
+<p>The all-hex spelling above decodes to <code>https://example.com</code>, but asking <code>encodeURIComponent</code> to write that string back gives <code>https%3A%2F%2Fexample.com</code> — a different string with the same meaning. Both are valid. Re-encoding reproduces the original input only for rows that already used the canonical spelling (<code>%E4%BD%A0%E5%A5%BD</code>, <code>%2B</code>, <code>%2570%2520%250A</code>); the other rows come back in a shorter form.</p>
+
+<p>That is the practical reason “find the encrypted form” is a dead end: the mapping is many-to-one and reversible, so no particular <code>%XX</code> spelling is <em>the</em> secret version of a URL.</p>
+
+<h2>Reproduce it</h2>
+
+<p><a href="/downloads/decrypt-url-fixtures.csv">Download the fixture CSV</a> — 7 rows with the input, Node's decoded output and second decode, the canonical re-encoding, PHP's decoded output and second decode, and both round-trip flags. The Node side and PHP side were produced by running the two runtimes, not by hand. <code>URLSearchParams</code> agrees with <code>decodeURIComponent</code> on all 7 rows.</p>
+
+<pre>id,input,node_decoded,node_second_decode,node_canonical_reencode,node_canonical_roundtrip_ok,node_urlsearchparams_agree,php_rawurldecode,php_second_decode,php_rawurlencode_roundtrip_ok
+"utf8_bytes","%E4%BD%A0%E5%A5%BD","你好","你好","%E4%BD%A0%E5%A5%BD",yes,yes,"你好","你好",yes
+"double_layer","%2570%2520%250A","%70%20%0A","p ␊","%2570%2520%250A",yes,yes,"%70%20%0A","p ␊",yes
+"control_base64","SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA%3D%3D",no,yes,"SGVsbG8lMjB3b3JsZA==","SGVsbG8lMjB3b3JsZA==",no</pre>
+
+<h2>Where this sits</h2>
+
+<p>This is the tool-intent page for people who want the string turned back into characters. The security side — why percent-encoding a password or API key does not keep it secret — is covered once in <a href="/url-encoding-not-encryption/">URL encoding is not encryption</a>; this page does not repeat that guidance.</p>
+
+<footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></article></main><script>
+const s=document.getElementById('s'),o=document.getElementById('out');
+function run(){
+  try{
+    const d=decodeURIComponent(s.value);
+    let second;
+    try{second=decodeURIComponent(d);}catch(e){second='URIError (malformed % sequence)';}
+    o.textContent=JSON.stringify({decoded:d,second_decode:second},null,2);
+  }catch(e){
+    o.textContent='URIError: '+e.message+'\n\nA lone % must be written as %25.';
+  }
+}
+document.getElementById('run').addEventListener('click',run);run();
+</script></body></html>
