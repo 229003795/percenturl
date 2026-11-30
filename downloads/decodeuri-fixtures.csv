@@ -1,0 +1,11 @@
+id,label,input,node_decodeURI,node_decodeURIComponent,node_urlsearchparams,usp_agrees_with_component,php_rawurldecode,php_urldecode
+"slash_reserved","CONTROL A: reserved slash","%2F","%2F","/","/","yes","/","/"
+"tilde_unreserved","CONTROL B: unreserved tilde","%7E","~","~","~","yes","~","~"
+"question_delimiter","reserved query delimiter","%3F","%3F","?","?","yes","?","?"
+"hash_delimiter","reserved fragment delimiter","%23","%23","#","#","yes","#","#"
+"amp_delimiter","reserved pair delimiter","%26","%26","&","&","yes","&","&"
+"equals_delimiter","reserved key/value delimiter","%3D","%3D","=","=","yes","=","="
+"space","unreserved whitespace escape","%20"," "," "," ","yes"," "," "
+"letter","unreserved ASCII letter","%41","A","A","A","yes","A","A"
+"percent","escaped percent sign","%25","%","%","%","yes","%","%"
+"full_path","a whole encoded path with query","%2Fapi%2Fv1%3Fq%3D%61","%2Fapi%2Fv1%3Fq%3Da","/api/v1?q=a","/api/v1?q=a","yes","/api/v1?q=a","/api/v1?q=a"

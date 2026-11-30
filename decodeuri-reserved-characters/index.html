@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>decodeURI Leaves %2F Encoded: Reserved Characters and the Fix</title><meta name="description" content="decodeURI keeps %2F, %3F and %3D encoded, so a decoded path stays one segment with no query. Measured on Node v22.22.2 and PHP 8.5.12 with a control pair and a reproducible fixture."><meta name="robots" content="index,follow"><link rel="canonical" href="https://percenturl.com/decodeuri-reserved-characters/"><link rel="stylesheet" href="/assets/site-refresh.css"><style>main{max-width:940px;margin:auto;padding:32px 18px;font:16px/1.65 system-ui,sans-serif}.lab{padding:18px;border:1px solid #ccd6e5;border-radius:12px;background:#f7f9fd}.lab input{width:100%;padding:10px;font:14px ui-monospace,monospace}.lab button{margin-top:10px;padding:10px 15px;background:#2457d6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd6e5;padding:8px;text-align:left;font-size:14px;vertical-align:top}th{background:#edf2f8}table th{color:#52627a !important}.footer{border-top:1px solid #ccd6e5;margin-top:32px;padding-top:16px;font-size:14px}h2{margin-top:2rem;border-bottom:1px solid #ccd6e5;padding-bottom:.35rem}code{background:#eef2f8;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}.lead{font-size:18px}.test{border-left:4px solid #2457d6;background:#f7f9fd;padding:14px 18px;border-radius:8px}tr.control td{background:#fff8e6}.note{font-size:14px;color:#52627a}</style></head><body><main><article>
+
+<h1><code>decodeURI</code> leaves <code>%2F</code> encoded — your route sees one segment, not <code>/api/v1</code></h1>
+
+<p class="lead">Decode an encoded path with <code>decodeURI</code> and the slashes stay as <code>%2F</code>. <code>%2Fapi%2Fv1%3Fq%3D%61</code> comes back as <code>%2Fapi%2Fv1%3Fq%3Da</code>: no slash, no question mark, no query. <code>decodeURIComponent</code> gives <code>/api/v1?q=a</code>, and PHP <code>rawurldecode</code> agrees. The characters that survive are exactly the URL delimiters your router needs.</p>
+
+<div class="lab">
+<label for="s" class="note">Try an encoded path or component:</label>
+<input id="s" value="%2Fapi%2Fv1%3Fq%3D%61" aria-label="encoded string">
+<button id="run">Decode three ways</button>
+<pre id="out"></pre>
+<p class="note">The <a href="/url-decoder/">URL decoder tool</a> uses the component-style decode.</p>
+</div>
+
+<h2>Measured: Node v22.22.2 and PHP 8.5.12</h2>
+
+<p>Every row is a literal percent escape passed to three browser/runtime decoders. The two highlighted rows are the control pair: both are well-formed <code>%XX</code>, but only the reserved one is left alone.</p>
+
+<table>
+<thead><tr><th>Input</th><th>Node <code>decodeURI</code></th><th>Node <code>decodeURIComponent</code></th><th><code>URLSearchParams</code></th><th>PHP <code>rawurldecode</code></th></tr></thead>
+<tbody>
+<tr class="control"><td><code>%2F</code> <strong>reserved slash</strong></td><td><code>%2F</code></td><td><code>/</code></td><td><code>/</code></td><td><code>/</code></td></tr>
+<tr class="control"><td><code>%7E</code> <strong>unreserved tilde</strong></td><td><code>~</code></td><td><code>~</code></td><td><code>~</code></td><td><code>~</code></td></tr>
+<tr><td><code>%3F</code> query delimiter</td><td><code>%3F</code></td><td><code>?</code></td><td><code>?</code></td><td><code>?</code></td></tr>
+<tr><td><code>%23</code> fragment delimiter</td><td><code>%23</code></td><td><code>#</code></td><td><code>#</code></td><td><code>#</code></td></tr>
+<tr><td><code>%26</code> pair delimiter</td><td><code>%26</code></td><td><code>&amp;</code></td><td><code>&amp;</code></td><td><code>&amp;</code></td></tr>
+<tr><td><code>%3D</code> key/value delimiter</td><td><code>%3D</code></td><td><code>=</code></td><td><code>=</code></td><td><code>=</code></td></tr>
+<tr><td><code>%20</code> space</td><td><code> </code></td><td><code> </code></td><td><code> </code></td><td><code> </code></td></tr>
+<tr><td><code>%41</code> letter A</td><td><code>A</code></td><td><code>A</code></td><td><code>A</code></td><td><code>A</code></td></tr>
+<tr><td><code>%25</code> percent sign</td><td><code>%</code></td><td><code>%</code></td><td><code>%</code></td><td><code>%</code></td></tr>
+<tr><td><code>%2Fapi%2Fv1%3Fq%3D%61</code></td><td><code>%2Fapi%2Fv1%3Fq%3Da</code></td><td><code>/api/v1?q=a</code></td><td><code>/api/v1?q=a</code></td><td><code>/api/v1?q=a</code></td></tr>
+</tbody>
+</table>
+
+<p><strong>The control pair is what makes this a boundary measurement.</strong> <code>%2F</code> and <code>%7E</code> are both syntactically valid <code>%XX</code> escapes and both decode in <code>decodeURIComponent</code>. <code>decodeURI</code> decodes only the tilde. So the split is not malformed input and not a runtime difference — it is the reserved/unreserved status of the byte.</p>
+
+<h2>What you actually lose</h2>
+
+<p><strong>The route flattens.</strong> After <code>decodeURI</code>, <code>%2Fapi%2Fv1%3Fq%3Da</code> has no <code>/</code> and no <code>?</code>. A router that splits on those characters sees one segment and no query string. <code>%61</code> in the same string <em>is</em> decoded to <code>a</code>, which makes the output look half-decoded — it is, by design.</p>
+
+<p><strong>PHP has no equivalent trap.</strong> Both <code>rawurldecode</code> and <code>urldecode</code> turned every row above into the component-style result, including the reserved delimiters. If you move a decode step from PHP to JavaScript and keep <code>decodeURI</code>, the same URL starts behaving differently.</p>
+
+<div class="test">
+<p><strong>The one-line fix and its limit:</strong> use <code>decodeURIComponent(s)</code> for a path segment, query value or other component. Do <em>not</em> apply it to a whole URL just to make it readable — <code>%2F</code> inside a component can be data (a literal slash in a value), and decoding it changes the structure instead of just the spelling.</p>
+</div>
+
+<h2>Reproduce it</h2>
+
+<p><a href="/downloads/decodeuri-fixtures.csv">Download the fixture CSV</a> — 10 rows with the Node <code>decodeURI</code> / <code>decodeURIComponent</code> outputs, the <code>URLSearchParams</code> result, and PHP's <code>rawurldecode</code> / <code>urldecode</code> results. The PHP values were produced by running PHP 8.5.12, not by hand. <code>URLSearchParams</code> agrees with <code>decodeURIComponent</code> on 10/10 rows.</p>
+
+<pre>id,input,node_decodeURI,node_decodeURIComponent,node_urlsearchparams,usp_agrees_with_component,php_rawurldecode
+"slash_reserved","%2F","%2F","/","/",yes,"/"
+"tilde_unreserved","%7E","~","~","~",yes,"~"
+"full_path","%2Fapi%2Fv1%3Fq%3D%61","%2Fapi%2Fv1%3Fq%3Da","/api/v1?q=a","/api/v1?q=a",yes,"/api/v1?q=a"</pre>
+
+<h2>Where this sits</h2>
+
+<p>If the question is why a <code>%XX</code> string looks encrypted at all, start with <a href="/decrypt-url/">decrypt URL</a>: it is the tool-intent page for turning those strings back into characters. This page is one layer lower — it covers the case where the decode command you picked leaves the delimiters encoded.</p>
+
+<footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></article></main><script>
+const s=document.getElementById('s'),o=document.getElementById('out');
+function run(){
+  try{
+    o.textContent=JSON.stringify({
+      decodeURI:decodeURI(s.value),
+      decodeURIComponent:decodeURIComponent(s.value),
+      urlSearchParams:new URLSearchParams('v='+s.value).get('v')
+    },null,2);
+  }catch(e){o.textContent='URIError: '+e.message+'\n\nA lone % must be written as %25.';}
+}
+document.getElementById('run').addEventListener('click',run);run();
+</script></body></html>
