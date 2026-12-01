@@ -1,0 +1,8 @@
+id,input,decoded,node_url_ok,node_url_host,node_href_host,node_href_pathname,usp_agrees_with_component,php_parse_host,php_parse_path
+"value_only","https://example.com/search?q=c%20%26%20d","https://example.com/search?q=c & d","yes","example.com","example.com","/search","yes","example.com","/search"
+"whole_encoded","https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d","https://example.com/search?q=c & d","no","","base.test","/p/https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d","yes","","https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d"
+"both_percent20","%20"," ","no","","base.test","/p/%20","yes","","%20"
+"scheme_encoded","https%3A%2F%2Fexample.com/search?q=a","https://example.com/search?q=a","no","","base.test","/p/https%3A%2F%2Fexample.com/search","yes","","https%3A%2F%2Fexample.com/search"
+"path_slash_encoded","https://example.com/a%2Fb?q=x","https://example.com/a/b?q=x","yes","example.com","example.com","/a%2Fb","yes","example.com","/a%2Fb"
+"plus_in_query","https://example.com/s?q=c+d","https://example.com/s?q=c+d","yes","example.com","example.com","/s","no","example.com","/s"
+"double_encoded","https://example.com/s?q=c%2520d","https://example.com/s?q=c%20d","yes","example.com","example.com","/s","yes","example.com","/s"

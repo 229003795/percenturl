@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Encoded URL: When :// Becomes %3A%2F%2F, It Is a String Not a Link</title><meta name="description" content="An encoded URL that contains %XX is not necessarily a link. When :// becomes %3A%2F%2F, the string decodes to the same URL but resolves as a relative path and 404s. Measured on Node v22.22.2 and PHP 8.5.12 with a control pair and a reproducible fixture."><meta name="robots" content="index,follow"><link rel="canonical" href="https://percenturl.com/encoded-url-not-a-link/"><link rel="stylesheet" href="/assets/site-refresh.css"><style>main{max-width:940px;margin:auto;padding:32px 18px;font:16px/1.65 system-ui,sans-serif}.lab{padding:18px;border:1px solid #ccd6e5;border-radius:12px;background:#f7f9fd}.lab input{width:100%;padding:10px;font:14px ui-monospace,monospace}.lab button{margin-top:10px;padding:10px 15px;background:#2457d6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f8;padding:12px;border-radius:8px}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{border:1px solid #ccd6e5;padding:8px;text-align:left;font-size:14px;vertical-align:top}th{background:#edf2f8}table th{color:#52627a !important}.footer{border-top:1px solid #ccd6e5;margin-top:32px;padding-top:16px;font-size:14px}h2{margin-top:2rem;border-bottom:1px solid #ccd6e5;padding-bottom:.35rem}code{background:#eef2f8;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}.lead{font-size:18px}.test{border-left:4px solid #2457d6;background:#f7f9fd;padding:14px 18px;border-radius:8px}tr.control td{background:#fff8e6}.note{font-size:14px;color:#52627a}</style></head><body><main><article>
+
+<h1>Encoded URL: when <code>://</code> becomes <code>%3A%2F%2F</code>, it is a string, not a link</h1>
+
+<p class="lead">An encoded URL can contain <code>%XX</code> and still be a perfectly good link — <code>https://example.com/search?q=c%20%26%20d</code> opens. Encode the whole URL instead and you get <code>https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d</code>. Decode either one and you read the same characters. But paste the second into <code>&lt;a href&gt;</code> and the browser resolves it as a <em>relative path</em> under your own domain — <code>example.com</code> is gone and the link 404s. The decoder cannot tell the two apart; the <code>://</code> can.</p>
+
+<div class="lab">
+<label for="s" class="note">Paste a string with %XX and see how a browser resolves it:</label>
+<input id="s" value="https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d" aria-label="encoded URL string">
+<button id="run">Parse as URL and as href</button>
+<pre id="out"></pre>
+<p class="note">The <a href="/url-decoder/">URL decoder tool</a> shows the component-style decode of the same string.</p>
+</div>
+
+<h2>Measured: Node v22.22.2 and PHP 8.5.12</h2>
+
+<p>Each row was parsed four ways: as an absolute URL in Node, as an <code>href</code> against a base of <code>https://base.test/p/</code>, with PHP <code>parse_url</code>, and with a percent-decode. The two highlighted rows are the control pair: they decode to the <em>same</em> URL, so neither the decoder nor the <code>%20</code> explains the difference — only the encoded delimiters do.</p>
+
+<table>
+<thead><tr><th>Input</th><th>Decodes to</th><th>Node <code>new URL()</code> host</th><th>As <code>href</code>: host / path</th><th>PHP <code>parse_url</code> host</th></tr></thead>
+<tbody>
+<tr class="control"><td><code>https://example.com/search?q=c%20%26%20d</code> <strong>delimiters bare</strong></td><td><code>https://example.com/search?q=c &amp; d</code></td><td><code>example.com</code></td><td><code>example.com</code> / <code>/search</code></td><td><code>example.com</code></td></tr>
+<tr class="control"><td><code>https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d</code> <strong>same URL, whole-encoded</strong></td><td><code>https://example.com/search?q=c &amp; d</code></td><td><em>TypeError — no scheme</em></td><td><code>base.test</code> / <code>/p/https%3A%2F%2F…</code></td><td><em>none</em> — whole string is the path</td></tr>
+<tr><td><code>%20</code> (control fragment)</td><td><code>&nbsp;</code></td><td>TypeError</td><td><code>base.test</code> / <code>/p/%20</code></td><td>none</td></tr>
+<tr><td><code>https%3A%2F%2Fexample.com/search?q=a</code> — scheme only encoded</td><td><code>https://example.com/search?q=a</code></td><td>TypeError</td><td><code>base.test</code> / <code>/p/https%3A%2F%2F…</code></td><td>none</td></tr>
+<tr><td><code>https://example.com/a%2Fb?q=x</code> — one slash encoded</td><td><code>https://example.com/a/b?q=x</code></td><td><code>example.com</code></td><td><code>example.com</code> / <code>/a%2Fb</code></td><td><code>example.com</code></td></tr>
+<tr><td><code>https://example.com/s?q=c+d</code> — literal plus</td><td><code>https://example.com/s?q=c+d</code></td><td><code>example.com</code></td><td><code>example.com</code> / <code>/s</code></td><td><code>example.com</code></td></tr>
+<tr><td><code>https://example.com/s?q=c%2520d</code> — double encoded</td><td><code>https://example.com/s?q=c%20d</code></td><td><code>example.com</code></td><td><code>example.com</code> / <code>/s</code></td><td><code>example.com</code></td></tr>
+</tbody>
+</table>
+
+<p><strong>The control pair is the whole measurement.</strong> Both rows contain <code>%20</code>, both are well-formed percent escapes, and both decode to <code>https://example.com/search?q=c &amp; d</code>. If the decoder were the cause, the outputs would split — they do not. If <code>%20</code> were the cause, the bare row would fail too — it does not. The only difference is that the second row encoded <code>:</code>, <code>/</code>, <code>?</code> and <code>=</code> along with the value. Those are the characters a URL parser needs to find a scheme and a host.</p>
+
+<h2>What you actually lose</h2>
+
+<p><strong>The host disappears.</strong> With the delimiters encoded, <code>new URL()</code> throws <code>TypeError: Invalid URL</code> — there is no scheme to parse. In an <code>&lt;a href&gt;</code> the same string is not an error; it quietly becomes a path: <code>https://base.test/p/https%3A%2F%2Fexample.com%2Fsearch…</code>. PHP agrees: <code>parse_url</code> returns <code>scheme=null</code>, <code>host=null</code>, and the entire encoded string as <code>path</code>. Nothing warns you at encode time.</p>
+
+<p><strong>Decoding does not repair it.</strong> <code>decodeURIComponent</code> turns the whole-encoded string back into a readable URL, but that is a <em>string</em> you can display, not an address the browser will follow. Re-encoding it as one value and pasting it again reproduces the same 404. The string looks fixed because the characters are right; the structure is still a single path segment.</p>
+
+<div class="test">
+<p><strong>The one-line test, and its limit:</strong> look for a bare <code>://</code>. If the scheme is <code>https%3A%2F%2F</code>, you are holding a value that was encoded for transport, not a link. Decode it before you display it; never put it straight into <code>href</code>. The limit: a bare <code>://</code> only proves the outer URL is intact — an encoded slash <em>inside</em> a value (<code>/a%2Fb</code>) is still data, and decoding the whole URL to "clean it up" changes that data into structure.</p>
+</div>
+
+<h2>Reproduce it</h2>
+
+<p><a href="/downloads/encoded-url-fixtures.csv">Download the fixture CSV</a> — 7 rows with the decoded value, the Node <code>new URL()</code> host, the host and path the string resolves to as an <code>href</code> against <code>https://base.test/p/</code>, and the PHP <code>parse_url</code> host and path. The PHP columns were produced by running PHP 8.5.12, not by hand. <code>URLSearchParams</code> agrees with <code>decodeURIComponent</code> on 6 of 7 rows; the exception is the literal-plus row, where <code>URLSearchParams</code> reads <code>+</code> as a space and <code>decodeURIComponent</code> keeps it.</p>
+
+<pre>id,input,decoded,node_url_ok,node_url_host,node_href_host,node_href_pathname,usp_agrees_with_component,php_parse_host,php_parse_path
+"value_only","https://example.com/search?q=c%20%26%20d","https://example.com/search?q=c & d","yes","example.com","example.com","/search","yes","example.com","/search"
+"whole_encoded","https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d","https://example.com/search?q=c & d","no","","base.test","/p/https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d","yes","","https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Dc%20%26%20d"</pre>
+
+<h2>Where this sits</h2>
+
+<p>Sometimes the whole-encoding is deliberate: <a href="/url-encode-nested-url/">encoding a URL inside a query parameter</a> is the correct way to pass one URL as a value to another, and there the encoded <code>://</code> is the point, not the bug. This page is the other case — a whole-encoded string that was meant to be opened as a link. The decoder page's "What does encoded URL mean" section defines the term; this page is one layer lower and answers which of the two things you are holding. One layer up again, <a href="/decrypt-url/">decrypt URL</a> covers why a <code>%XX</code>-heavy string is percent-encoding rather than encryption; this page covers what happens when that encoding swallowed the URL's own delimiters.</p>
+
+<footer class="footer"><a href="/">PercentURL</a> · <a href="/privacy/">Privacy</a></footer></article></main><script>
+const s=document.getElementById('s'),o=document.getElementById('out');
+function run(){
+  try{
+    const v=s.value;
+    let abs;
+    try{const u=new URL(v);abs={ok:true,host:u.host,pathname:u.pathname,search:u.search};}
+    catch(e){abs={ok:false,error:e.name+': Invalid URL'};}
+    const h=new URL(v,location.href);
+    let decoded;
+    try{decoded=decodeURIComponent(v);}catch(e){decoded='URIError: '+e.message;}
+    o.textContent=JSON.stringify({asAbsoluteURL:abs,asHref:{host:h.host,pathname:h.pathname,search:h.search},decoded,hasBareScheme:v.includes('://')},null,2);
+  }catch(e){o.textContent='Error: '+e.message;}
+}
+document.getElementById('run').addEventListener('click',run);run();
+</script></body></html>
